@@ -60,7 +60,7 @@ const HANG_EVERY = plan.cords.hangEvery;
 // The fewest and the most winch lines a cord can be given.
 const HANGS = [8, 128];
 // Radius of a winch line, in the hall's units, and the sides of its cross-section.
-const LINE_RADIUS = 0.004;
+const LINE_RADIUS = 0.009;
 const LINE_SIDES = 4;
 // The least radius a winch line is drawn at, in pixels: a thinner one is drawn this wide and
 // fainter by as much, so that a far line fades instead of flickering between pixels.
@@ -68,12 +68,12 @@ const LINE_LEAST_PX = 0.5;
 // How see-through a winch line is, 0 to 1, how bright its own grey is, how much of its
 // cord's light its foot catches, and how far up it that light reaches, in the hall's units.
 const LINE_OPACITY = 0.5;
-const LINE_TONE = 1;
-const LINE_CATCH = 0.1;
-const LINE_REACH = 0.4;
+const LINE_TONE = 0.15;
+const LINE_CATCH = 0.78;
+const LINE_REACH = 0.3;
 // Light a cord gives off at rest and at its highest, in the picture's own units.
-const GLOW_REST = 0.35;
-const GLOW_PEAK = 9;
+const GLOW_REST = 1;
+const GLOW_PEAK = 13;
 // The power a cord's height is raised to for its glow: higher keeps the glow to the peaks.
 const GLOW_CURVE = 1.6;
 // How the cords hang and glow, each of which can be changed as the page runs: the height
@@ -124,7 +124,7 @@ export function createCords(history, { ceiling }) {
   const now = { texture: make(history.data), newest: uniform(0, 'int'), phase: uniform(0) };
   const then = { texture: make(before), newest: uniform(0, 'int'), phase: uniform(0) };
 
-  const tint = uniform(new Color(1, 0.74, 0.5));
+  const tint = uniform(new Color(1, 0.68, 0.384));
   const glow = uniform(1);
 
   // Texture row of the row cut `back` rows ago; anything newer than the newest is the live row.

@@ -45,7 +45,7 @@ const SLIDERS = (scale, cords) => [
   { ...cord('glow high', 'glowPeak', 0, 40, 0.1, 'how brightly a cord burns at its highest'), when: [EVEN, false] },
   { ...cord('glow bend', 'glowCurve', 0.3, 5, 0.05, 'higher keeps the glow to the peaks'), when: [EVEN, false] },
   { ...cord('glow', 'glowEven', 0, 40, 0.1, 'how brightly the cords burn'), when: [EVEN, true] },
-  { group: 'cords', name: 'warmth', at: 0.65, min: 0, max: 1, step: 0.01, unit: '', note: "the light's colour, from white to amber", to: ({ cords }, value) => cords.tint.value.setRGB(1, 1 - AMBER[0] * value, 1 - AMBER[1] * value) },
+  { group: 'cords', name: 'warmth', at: 0.8, min: 0, max: 1, step: 0.01, unit: '', note: "the light's colour, from white to amber", to: ({ cords }, value) => { cords.tint.value.setRGB(1, 1 - AMBER[0] * value, 1 - AMBER[1] * value); } },
 
   { group: 'winches', name: 'per cord', at: cords.winches.count / cords.cords.count, min: cords.counts[0], max: cords.counts[cords.counts.length - 1], step: 1, unit: '', note: 'winch lines on each cord, of the counts that space evenly: 64 is one for each band of the sound', to: ({ cords }, value) => cords.hang(value) },
   { ...winch('thick', 'radius', 0.0005, 0.03, 0.0005, "a winch line's radius"), show: scale * 1000, unit: ' mm' },
@@ -84,7 +84,7 @@ export function createTune({ sound, cords, settings, changed, scale }) {
     const id = `${item.group}.${item.name}`;
     const put = (yes) => { values[id] = yes; item.to(context, yes); };
     put(typeof kept[id] === 'boolean' ? kept[id] : item.at);
-    group(item.group).switches.push({ name: item.name, note: item.note, get: () => values[id], set: (yes) => { put(yes); keep(); } });
+    group(item.group).switches.push({ name: item.name, note: item.note, at: item.at, get: () => values[id], set: (yes) => { put(yes); keep(); } });
   }
   for (const slider of SLIDERS(scale, cords)) {
     const id = `${slider.group}.${slider.name}`;

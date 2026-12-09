@@ -67,7 +67,7 @@ const S = plan.scale;
 // depth the relief is drawn at.
 // The name of the wall label's card in the scene, by which the page finds it.
 export const LABEL_NAME = 'label';
-export const SURFACE = { relief: uniform(1.5), sheen: uniform(1), depth: uniform(2), wood: uniform(1) };
+export const SURFACE = { relief: uniform(1.85), sheen: uniform(1), depth: uniform(2.3), wood: uniform(0.5) };
 // The least and most a surface's relief can change the light on it.
 const RELIEF_RANGE = [0.4, 1.8];
 // How tight the shine of the dullest and of the glossiest surface is (a power), and how

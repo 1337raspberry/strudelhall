@@ -15,7 +15,7 @@ export const PARAMS = {
   noise: 0,
   span: 0.82,
   edgeTaper: 0.22,
-  attack: 0.67,
+  attack: 0.85,
   decay: 0.5,
   gamma: 4,
   floorCut: 0.6,

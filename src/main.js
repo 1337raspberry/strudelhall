@@ -49,6 +49,18 @@ const READY = { steadyFrames: 90, lateMs: 1.5 * (1000 / 60), atMostSec: 20, soun
 
 // Where the choice to go past white is kept between visits.
 const PAST_WHITE = 'pulsr-hall.hdr';
+// What the settings panel opens on, by group: the names shown, or true for a whole group.
+// The rest waits behind "all the sliders".
+const BRIEF = {
+  sound: ['volume', 'room simulation'],
+  ridge: ['speed'],
+  cords: ['warmth'],
+  light: ['day', 'cast', 'exposure'],
+  sculpture: ['winch lines'],
+  'baked light': true,
+  screen: true,
+  effects: true,
+};
 // How close to a wall a walker gets, in metres, and how far ahead the camera turns about
 // when walking is switched off.
 const WALL_CLEAR = 0.3;
@@ -237,12 +249,13 @@ async function start() {
     clock = still;
   }
 
-  const part = (name, note, after) => ({ name, note, get: () => parts[name], set: (yes) => { parts[name] = yes; after(); } });
+  const part = (key, name, note, after) => ({ name, note, get: () => parts[key], set: (yes) => { parts[key] = yes; after(); } });
   const light = (name, note, key = name) => ({ name, note, get: () => lights.on[key], set: (yes) => { lights.on[key] = yes; } });
   const shown = (name, note, object) => ({ name, note, get: () => object.visible, set: (yes) => { object.visible = yes; } });
   const size = renderer.getDrawingBufferSize.bind(renderer);
   const debug = createDebug({
     densities: DENSITIES,
+    brief: BRIEF,
     density: { chosen: () => chosen, set: (value) => { chosen = value; fit(); } },
     groups: [
       { title: 'walk', switches: [{ name: 'on foot', note: 'off: orbit', get: () => walk.on, set: walking }], sliders: walk.sliders },
@@ -250,8 +263,8 @@ async function start() {
       ...tune,
       { title: 'sculpture', switches: [shown('cords', `${cords.cords.count}`, cords.cords), shown('winch lines', 'to the rig', cords.winches)] },
       { title: 'baked light', switches: [light('day', 'sun and sky'), light('cords', `${lights.parts} parts`), light('uplights', 'under the horns', 'lamps')] },
-      ...(bright ? [{ title: 'screen', switches: [{ name: 'HDR', note: 'cords past white', get: () => pastWhite, set: (yes) => { pastWhite = yes; peak.value = yes ? settings.peak : 1; try { localStorage.setItem(PAST_WHITE, yes ? '1' : '0'); } catch { /* not kept */ } } }] }] : []),
-      { title: 'finish', switches: [part('bounce', 'ssgi', refinish), part('blend', 'traa', refinish), part('glow', 'bloom', refinish), part('mirror', 'floor', () => room.reflect(parts.mirror))] },
+      { title: 'screen', switches: [bright ? { name: 'HDR', note: 'cords past white', at: false, get: () => pastWhite, set: (yes) => { pastWhite = yes; peak.value = yes ? settings.peak : 1; try { localStorage.setItem(PAST_WHITE, yes ? '1' : '0'); } catch { /* not kept */ } } } : { name: 'HDR', note: 'not on this screen/browser', off: true, get: () => false, set: () => {} }] },
+      { title: 'effects', switches: [part('bounce', 'raytracing', 'screen-space (ssgi)', refinish), part('blend', 'antialiasing', 'traa', refinish), part('glow', 'bloom', 'glow', refinish), part('mirror', 'shiny floor', 'mirror', () => room.reflect(parts.mirror))] },
     ],
     facts: () => {
       const drawn = size(sizeNow);

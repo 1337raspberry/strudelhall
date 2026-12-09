@@ -13,7 +13,7 @@ export const SOUND = {
   decay: { value: 2.4, min: 0.2, max: 10, step: 0.1, unit: ' s', note: 'how long the ring takes to die away' },
   predelay: { value: 0.02, min: 0, max: 0.15, step: 0.001, unit: ' s', note: 'the gap before the ring starts' },
   bright: { value: 0.45, min: 0, max: 1, step: 0.01, unit: '', note: 'how long the ring keeps its high notes' },
-  near: { value: 4, min: 0.3, max: 12, step: 0.1, unit: ' m', note: 'how close to a horn before it gets no louder' },
+  near: { value: 5.5, min: 0.3, max: 12, step: 0.1, unit: ' m', note: 'how close to a horn before it gets no louder' },
   falloff: { value: 1, min: 0, max: 4, step: 0.05, unit: '×', note: 'how fast a horn gets quieter with distance' },
   beam: { value: 0.45, min: 0, max: 1, step: 0.01, unit: '', note: 'how much a horn keeps its sound to the front' },
   width: { value: 1, min: 0, max: 1, step: 0.01, unit: '', note: 'left and right kept apart (1) or the same from both horns (0)' },
@@ -179,8 +179,8 @@ export function createSpace({ horns }) {
     return { name, ...range, get: () => feel[name], set: (value) => { feel[name] = value; changed(); }, reset: () => { feel[name] = range.value; changed(); } };
   });
   const switches = [
-    { name: 'in the room', note: 'off: no processing', get: () => modes.processed, set: (yes) => { modes.processed = yes; keep(); route(); } },
-    { name: 'headphones', note: 'off: speakers', get: () => modes.headphones, set: (yes) => { modes.headphones = yes; keep(); apply(); } },
+    { name: 'room simulation', at: true, get: () => modes.processed, set: (yes) => { modes.processed = yes; keep(); route(); } },
+    { name: 'headphones', note: 'off: speakers', at: true, get: () => modes.headphones, set: (yes) => { modes.headphones = yes; keep(); apply(); } },
   ];
 
   return {
