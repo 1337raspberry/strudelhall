@@ -1,6 +1,13 @@
 // Walking round the hall at eye height. A click on the picture takes the mouse for looking
-// about (Esc gives it back; dragging looks about too); W A S D or the arrow keys walk, and
-// shift runs. The walker is kept inside the walls.
+// about (Esc gives it back; dragging looks about too); W A S D or the arrow keys walk,
+// shift runs and space jumps. The walker is kept inside the walls.
+//
+// Off the floor the walker moves as in Quake's CPM physics. A push only adds pace up to a
+// limit measured along the push itself, so pushing across the way one is going while
+// turning into it adds pace with no top (strafe jumping). Sideways alone turns sharply,
+// forwards alone bends the jump the way the head faces, and a push against the motion
+// stops it quickly. A jump taken on the frame of landing skips the floor's drag, so pace
+// carries from one jump to the next (bunny hopping).
 import { MathUtils, Vector3 } from 'three/webgpu';
 
 // How the walk feels, each with the range its slider runs over.
@@ -13,7 +20,13 @@ export const FEEL = {
   look: { value: 1, min: 0.2, max: 3, step: 0.05, unit: '×', note: 'how far the mouse turns the head' },
   smooth: { value: 0.04, min: 0, max: 0.4, step: 0.005, unit: ' s', note: 'how long the head takes to follow the mouse' },
   bob: { value: 0.5, min: 0, max: 2, step: 0.05, unit: '×', note: 'rise and fall of the head with each step' },
+  jump: { value: 0.9, min: 0, max: 3, step: 0.05, unit: ' m', note: 'height of a jump; 0 for none' },
+  gravity: { value: 20, min: 5, max: 40, step: 0.5, unit: ' m/s²', note: 'pull back down to the floor' },
+  air: { value: 150, min: 0, max: 300, step: 5, unit: '', note: 'air control: how hard forwards alone bends a jump toward where the head faces' },
+  hop: { value: 1, min: 0, max: 1, step: 1, unit: '', note: 'space held jumps again on landing' },
 };
+// The parts of the feel shown as switches, with the names they go by.
+const SWITCHES = { hop: 'hold to hop' };
 // Where the feel is kept between visits.
 const KEPT = 'pulsr-hall.walk.2';
 // Radians the head turns for each pixel the mouse moves, at a look of 1.
@@ -25,6 +38,18 @@ const STRIDE = 1.5;
 const BOB_HIGH = 0.035;
 // The longest step in time taken at once, in seconds, so a stall is not a leap.
 const STEP_MOST = 0.1;
+// Pace gained in the air each second, as a share of the pace pushed for: along the motion,
+// against it, and with a sideways push alone.
+const AIR_GAIN = 1;
+const AIR_STOP = 2.5;
+const STRAFE_GAIN = 70;
+// The limit a sideways push alone adds pace up to, as a share of the pace on the floor.
+const STRAFE_REACH = 30 / 320;
+// How far the head sinks on landing for each m/s of the fall, the most it sinks, and the
+// time it takes to come back up.
+const SINK = 0.012;
+const SINK_MOST = 0.12;
+const SINK_SEC = 0.12;
 
 const KEYS = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
@@ -53,6 +78,13 @@ export function createWalk(camera, element, { bounds }) {
   const asked = { turn: 0, tip: 0 };
   const facing = { turn: 0, tip: 0 };
   const down = new Set();
+  // Height of the feet above the floor, how fast they are rising, and whether they are off it.
+  let up = 0;
+  let lift = 0;
+  let aloft = false;
+  let sunk = 0;
+  // Whether space is down, and whether it has been pressed since the last jump.
+  const leap = { held: false, fresh: false };
   let walked = 0;
   let on = false;
   let dragging = false;
@@ -70,9 +102,16 @@ export function createWalk(camera, element, { bounds }) {
   window.addEventListener('keydown', (event) => {
     if (!on || event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
     if (event.code in KEYS) { down.add(event.code); event.preventDefault(); }
+    if (event.code === 'Space') {
+      if (!event.repeat) leap.held = leap.fresh = true;
+      event.preventDefault();
+    }
   });
-  window.addEventListener('keyup', (event) => down.delete(event.code));
-  window.addEventListener('blur', () => down.clear());
+  window.addEventListener('keyup', (event) => {
+    down.delete(event.code);
+    if (event.code === 'Space') leap.held = leap.fresh = false;
+  });
+  window.addEventListener('blur', () => { down.clear(); leap.held = leap.fresh = false; });
   let running = false;
   window.addEventListener('keydown', (event) => { if (event.key === 'Shift') running = true; });
   window.addEventListener('keyup', (event) => { if (event.key === 'Shift') running = false; });
@@ -82,6 +121,8 @@ export function createWalk(camera, element, { bounds }) {
     feet.x = from[0];
     feet.z = from[2];
     pace.x = pace.z = 0;
+    up = lift = sunk = 0;
+    aloft = false;
     const dx = at[0] - from[0];
     const dy = at[1] - feel.head;
     const dz = at[2] - from[2];
@@ -97,6 +138,8 @@ export function createWalk(camera, element, { bounds }) {
     feet.x = MathUtils.clamp(camera.position.x, -bounds.x, bounds.x);
     feet.z = MathUtils.clamp(camera.position.z, -bounds.z, bounds.z);
     pace.x = pace.z = 0;
+    up = lift = sunk = 0;
+    aloft = false;
     asked.turn = facing.turn = Math.atan2(-ahead.x, -ahead.z);
     asked.tip = facing.tip = MathUtils.clamp(Math.asin(MathUtils.clamp(ahead.y, -1, 1)), -TIP_MOST, TIP_MOST);
   }
@@ -104,6 +147,7 @@ export function createWalk(camera, element, { bounds }) {
   function stop() {
     on = false;
     down.clear();
+    leap.held = leap.fresh = false;
     if (locked()) document.exitPointerLock();
   }
 
@@ -122,10 +166,50 @@ export function createWalk(camera, element, { bounds }) {
     const top = feel.speed * (running ? feel.run : 1);
     const sin = Math.sin(facing.turn);
     const cos = Math.cos(facing.turn);
-    const wanted = { x: ((across * cos + along * sin) / length) * top, z: ((along * cos - across * sin) / length) * top };
-    const gain = follow(feel.ease);
-    pace.x += (wanted.x - pace.x) * gain;
-    pace.z += (wanted.z - pace.z) * gain;
+    // The way the keys push, as a direction on the floor (nothing when no key is down).
+    const push = { x: (across * cos + along * sin) / length, z: (along * cos - across * sin) / length };
+
+    // Space held on the floor jumps before the floor can slow the walker.
+    if (!aloft && leap.held && (feel.hop || leap.fresh) && feel.jump > 0) {
+      lift = Math.sqrt(2 * feel.gravity * feel.jump);
+      aloft = true;
+      leap.fresh = false;
+    }
+    if (aloft) {
+      if (across || along) {
+        const going = pace.x * push.x + pace.z * push.z;
+        const sideways = across !== 0 && along === 0;
+        const reach = sideways ? top * STRAFE_REACH : top;
+        const gain = sideways ? STRAFE_GAIN : going < 0 ? AIR_STOP : AIR_GAIN;
+        const add = Math.min(gain * step * reach, reach - going);
+        if (add > 0) { pace.x += push.x * add; pace.z += push.z * add; }
+        // Forwards or backwards alone turns the motion toward the push and keeps its pace.
+        const speed = Math.hypot(pace.x, pace.z);
+        if (across === 0 && speed > 0) {
+          const dot = (pace.x * push.x + pace.z * push.z) / speed;
+          if (dot > 0) {
+            const bend = feel.air * dot * dot * step * (top / 10);
+            const x = pace.x + push.x * bend;
+            const z = pace.z + push.z * bend;
+            const size = Math.hypot(x, z);
+            pace.x = (x / size) * speed;
+            pace.z = (z / size) * speed;
+          }
+        }
+      }
+      lift -= feel.gravity * step;
+      up += lift * step;
+      if (up <= 0) {
+        sunk = Math.min(sunk - lift * SINK, SINK_MOST);
+        up = lift = 0;
+        aloft = false;
+      }
+    } else {
+      const gain = follow(feel.ease);
+      pace.x += (push.x * top - pace.x) * gain;
+      pace.z += (push.z * top - pace.z) * gain;
+    }
+    sunk *= Math.exp(-step / SINK_SEC);
 
     const before = { ...feet };
     feet.x = MathUtils.clamp(feet.x + pace.x * step, -bounds.x, bounds.x);
@@ -133,11 +217,11 @@ export function createWalk(camera, element, { bounds }) {
     // Against a wall the walker slides along it and keeps no pace into it.
     if (Math.abs(feet.x) === bounds.x) pace.x = 0;
     if (Math.abs(feet.z) === bounds.z) pace.z = 0;
-    walked += Math.hypot(feet.x - before.x, feet.z - before.z);
+    if (!aloft) walked += Math.hypot(feet.x - before.x, feet.z - before.z);
 
     const moving = Math.min(Math.hypot(pace.x, pace.z) / Math.max(feel.speed, 0.01), 1);
-    const rise = Math.abs(Math.sin((walked / STRIDE) * Math.PI)) * BOB_HIGH * feel.bob * moving;
-    camera.position.set(feet.x, feel.head + rise, feet.z);
+    const rise = aloft ? 0 : Math.abs(Math.sin((walked / STRIDE) * Math.PI)) * BOB_HIGH * feel.bob * moving;
+    camera.position.set(feet.x, feel.head + up + rise - sunk, feet.z);
     camera.rotation.set(facing.tip, facing.turn, 0);
     if (camera.fov !== feel.fov) {
       camera.fov = feel.fov;
@@ -146,15 +230,26 @@ export function createWalk(camera, element, { bounds }) {
   }
 
   // The feel as sliders for a panel: each can be read, set and put back as it came.
-  const sliders = Object.entries(FEEL).map(([name, range]) => ({
+  const sliders = Object.entries(FEEL).filter(([name]) => !(name in SWITCHES)).map(([name, range]) => ({
     name, ...range,
     get: () => feel[name],
     set: (value) => { feel[name] = value; keep(); },
     reset: () => { feel[name] = range.value; keep(); },
   }));
+  const switches = Object.entries(SWITCHES).map(([name, title]) => ({
+    name: title, note: FEEL[name].note,
+    get: () => feel[name] > 0,
+    set: (yes) => { feel[name] = yes ? 1 : 0; keep(); },
+  }));
 
   // Takes the mouse for looking about, where the browser allows it without a click.
   const lock = () => { if (on && !locked()) element.requestPointerLock?.()?.catch?.(() => {}); };
 
-  return { feel, sliders, stand, start, stop, update, lock, get on() { return on; }, locked };
+  return {
+    feel, sliders, switches, stand, start, stop, update, lock, locked,
+    get on() { return on; },
+    // Pace over the floor in m/s, and the height of the feet above it.
+    get pace() { return Math.hypot(pace.x, pace.z); },
+    get up() { return up; },
+  };
 }

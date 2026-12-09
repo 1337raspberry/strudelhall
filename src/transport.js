@@ -1,6 +1,6 @@
 // The controls for files being played: back, pause, next, the name of what is up, and a
 // bar to move through it. Shown only while files are up. Files and folders can be dropped
-// anywhere on the page. Space pauses, B and N go back and on, comma and full stop move
+// anywhere on the page. P pauses, B and N go back and on, comma and full stop move
 // ten seconds back and on.
 import { title } from './audio/files.js';
 
@@ -36,7 +36,7 @@ export function createTransport({ files, listen }) {
     return made;
   };
   const back = button('⏮', 'back (B)', () => files.previous());
-  const pause = button('⏸', 'pause (space)', () => files.pause());
+  const pause = button('⏸', 'pause (P)', () => files.pause());
   const next = button('⏭', 'next (N)', () => files.next());
   const name = Object.assign(document.createElement('span'), { className: 'name' });
   const at = Object.assign(document.createElement('span'), { className: 'time' });
@@ -73,7 +73,7 @@ export function createTransport({ files, listen }) {
   window.addEventListener('keydown', (event) => {
     if (!files.up || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input[type=text], textarea, [contenteditable]')) return;
     const now = files.progress;
-    if (event.code === 'Space') files.pause();
+    if (event.code === 'KeyP') files.pause();
     else if (event.code === 'KeyN') files.next();
     else if (event.code === 'KeyB') files.previous();
     else if (event.code === 'Comma' && now) files.seek(now.time - STEP_SEC);

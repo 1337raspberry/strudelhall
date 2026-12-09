@@ -258,7 +258,7 @@ async function start() {
     brief: BRIEF,
     density: { chosen: () => chosen, set: (value) => { chosen = value; fit(); } },
     groups: [
-      { title: 'walk', switches: [{ name: 'on foot', note: 'off: orbit', get: () => walk.on, set: walking }], sliders: walk.sliders },
+      { title: 'walk', switches: [{ name: 'on foot', note: 'off: orbit', get: () => walk.on, set: walking }, ...walk.switches], sliders: walk.sliders },
       { title: 'sound', switches: space.switches, sliders: space.sliders },
       ...tune,
       { title: 'sculpture', switches: [shown('cords', `${cords.cords.count}`, cords.cords), shown('winch lines', 'to the rig', cords.winches)] },

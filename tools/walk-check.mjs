@@ -39,6 +39,28 @@ await hold('KeyW', 9000);
 await page.keyboard.up('Shift');
 await where('run into the wall');
 await page.screenshot({ path: 'shots/walk-wall.png' });
+// Strafe jumping: space, forwards and right held while the head turns right. The pace
+// should climb past a run's on the floor, which is the pace it starts each jump with.
+await page.evaluate(() => window.hall.stand(Object.keys(window.hall.views)[0]));
+const pace = () => page.evaluate(() => [window.hall.walk.pace, window.hall.walk.up]);
+await page.mouse.move(400, 450);
+await page.mouse.down();
+for (const key of ['Shift', 'Space', 'KeyW', 'KeyD']) await page.keyboard.down(key);
+let fastest = 0;
+let highest = 0;
+for (let i = 0; i < 240; i++) {
+  await page.mouse.move(400 + ((i * 6) % 800), 450);
+  await page.waitForTimeout(16);
+  const [speed, up] = await pace();
+  fastest = Math.max(fastest, speed);
+  highest = Math.max(highest, up);
+}
+for (const key of ['Shift', 'Space', 'KeyW', 'KeyD']) await page.keyboard.up(key);
+await page.mouse.up();
+const ran = await page.evaluate(() => window.hall.walk.feel.speed * window.hall.walk.feel.run);
+console.log('strafe jumping'.padEnd(22), `fastest ${fastest.toFixed(2)} m/s against a run of ${ran.toFixed(2)}, highest ${highest.toFixed(2)} m`);
+await page.waitForTimeout(1500);
+await where('landed');
 console.log(said.join('\n') || 'no errors');
 await browser.close();
 await server.close();
