@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pulsr hall</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #050506; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      #bar { position: fixed; left: 16px; bottom: 14px; display: flex; gap: 8px; font: 12px/1 ui-monospace, Menlo, monospace; }
+      #bar button, #bar span { color: #c9c4bb; background: rgba(12, 12, 13, 0.6); border: 1px solid rgba(255, 255, 255, 0.14); padding: 7px 10px; border-radius: 3px; }
+      #bar button { cursor: pointer; }
+      #bar button:hover { border-color: rgba(255, 255, 255, 0.4); }
+      #bar button.on { background: rgba(255, 255, 255, 0.16); color: #fff; }
+      #bar span { border-color: transparent; }
+      #bar span:empty { display: none; }
+      #bar a { color: #7d786f; padding: 7px 4px; text-decoration: none; }
+      #bar a:hover { color: #c9c4bb; }
+      #note { position: fixed; inset: 0; display: none; place-items: center; color: #c9c4bb; font: 14px/1.5 ui-monospace, Menlo, monospace; text-align: center; padding: 24px; }
+      body.still #bar { display: none; }
+      #note { z-index: 11; }
+      /* The middle of the view while on foot: a faint dot, a little stronger over something
+         that a click opens. */
+      #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ffe9cf;
+        opacity: 0.22; pointer-events: none; display: none; transition: opacity 0.2s, transform 0.2s; }
+      body.walking #dot { display: block; }
+      body.still #dot, body.intro #dot { display: none; }
+      #dot.over { opacity: 0.75; transform: scale(1.8); }
+      body.intro #bar, body.intro #debug { visibility: hidden; }
+      /* The opening screen: warm light on near black, as the cords are in the hall. */
+      #intro { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; box-sizing: border-box; padding: 32px 24px;
+        color: #cdbfae; background: radial-gradient(ellipse 70% 55% at 50% 42%, #1d1712 0%, #0c0a09 62%, #070606 100%);
+        font: 300 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; cursor: default; user-select: none; --along: 0; }
+      #intro.gone { opacity: 0; pointer-events: none; }
+      #intro.ready { cursor: pointer; }
+      #intro .inner { width: min(420px, 100%); text-align: center; }
+      /* The name warms up as the page loads, as a cord does with sound. */
+      #intro h1 { margin: 0 0 22px; font-weight: 200; font-size: clamp(44px, 9vw, 76px); line-height: 1; letter-spacing: 0.34em; text-indent: 0.34em;
+        color: #ffe9cf; opacity: calc(0.35 + 0.65 * var(--along));
+        text-shadow: 0 0 calc(34px * var(--along)) rgba(255, 176, 96, 0.55), 0 0 calc(90px * var(--along)) rgba(255, 150, 70, 0.3); }
+      #intro .line { height: 1px; margin: 0 auto 30px; width: 100%; background: rgba(255, 220, 185, 0.12); }
+      #intro .line i { display: block; height: 100%; width: calc(100% * var(--along)); margin: 0 auto; background: #ffc890; box-shadow: 0 0 10px rgba(255, 170, 90, 0.8); transition: width 0.4s ease; }
+      #intro dl { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; margin: 0 0 26px; }
+      #intro dt { text-align: right; color: #f3e3cf; letter-spacing: 0.06em; }
+      #intro dd { margin: 0; text-align: left; color: #9c8f80; }
+      #intro p { margin: 0 0 30px; color: #b7a996; }
+      #intro .state { margin: 0; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #8a7d6e; }
+      #intro.ready .state { color: #ffdcb4; animation: ask 2.4s ease-in-out infinite; }
+      @keyframes ask { 50% { opacity: 0.45; } }
+      #how { display: none; opacity: 0.6; }
+      body.walking #how { display: inline; }
+    </style>
+  </head>
+  <body>
+    <div id="intro">
+      <div class="inner">
+        <h1>pulsr</h1>
+        <div class="line"><i></i></div>
+        <dl>
+          <dt>mouse</dt><dd>look round</dd>
+          <dt>W A S D</dt><dd>walk</dd>
+          <dt>shift</dt><dd>run</dd>
+          <dt>esc</dt><dd>let go of the mouse</dd>
+          <dt>E</dt><dd>edit the music</dd>
+          <dt>X</dt><dd>stop the sound</dd>
+        </dl>
+        <p>Turn your sound on.<br />Headphones for the best experience.</p>
+        <p class="state">loading</p>
+      </div>
+    </div>
+    <div id="bar">
+      <button id="sharing">Share desktop audio</button>
+      <button data-listen="files">play a file</button>
+      <button id="patterns" title="the pattern editor (E)">open strudel music editor</button>
+      <span id="said"></span>
+      <span id="how">esc to take back the mouse · X to stop the sound</span>
+      <a id="source" href="https://github.com/1337raspberry/strudelhall" target="_blank" rel="noopener" title="the source of this page, under the GNU AGPL 3.0 or later">source</a>
+    </div>
+    <input id="picker" type="file" accept="audio/*" multiple hidden />
+    <div id="dot"></div>
+    <div id="note"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "scale": 0.3333,
+  "room": {"wide": 30, "long": 48, "high": 15, "roofLight": 5.5, "kerb": 1.6, "beamEvery": 4, "beamDeep": 1.0, "beamWide": 0.4, "pierEvery": 8, "pierWide": 0.9, "pierDeep": 0.55},
+  "cords": {"back": 4, "count": 48, "spacing": 0.5, "span": 16, "rest": 2.7, "lift": 2.7, "points": 505, "hangEvery": 28, "rig": 12.6, "partsAcross": 4, "partsDeep": 4},
+  "tones": {"wall": 0.3, "soffit": 0.24, "floor": 0.165, "timber": [0.33, 0.21, 0.12], "beam": [0.5, 0.36, 0.2], "door": [0.075, 0.09, 0.095], "steel": [0.045, 0.045, 0.05], "cabinet": [0.03, 0.027, 0.025], "cone": [0.015, 0.015, 0.016], "trim": [0.6, 0.42, 0.2], "plaque": [0.78, 0.77, 0.74], "ink": [0.04, 0.04, 0.04]},
+  "label": {"fromDoor": 3.5, "high": 1.42, "size": [0.34, 0.24], "off": 0.008},
+  "bake": {"daySize": 2048, "cordsSize": 1024, "lampsSize": 2048},
+  "horns": {"apart": 18, "high": 6.2, "mouth": 2.6, "throat": 0.26, "deep": 3.8, "frame": 3.0, "aim": [0, 4.2, 7.75]},
+  "uplights": {"long": 4.4, "wide": 0.16, "out": 0.9, "aim": 5.4, "spread": 110, "tone": [1, 0.8, 0.58]}
+}

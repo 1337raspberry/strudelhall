@@ -1,0 +1,328 @@
+setcpm(113.33/4)
+
+const loading = []
+Pattern.prototype.preload = function (bars = 8) {
+  const ctx = getAudioContext(), seen = new Set()
+  loading.push(Promise.all(this.queryArc(0, bars).map(({ value: v }) => {
+    const key = v.bank ? v.bank + '_' + v.s : v.s
+    const id = key + ':' + (v.note ?? v.n ?? '')
+    if (seen.has(id)) return null
+    seen.add(id)
+    const data = soundMap.get()[key]?.data
+    return !data ? null
+         : data.type === 'soundfont' ? getFontBufferSource(data.fonts[0], v, ctx)
+         : data.type === 'sample'    ? getSampleBuffer(v, data.samples)
+         : null
+  })))
+  return this
+}
+
+const drums  = slider(1, 0, 1.5)
+const bass   = slider(1, 0, 1.5)
+const lead   = slider(1, 0, 1.5)
+const keys   = slider(1, 0, 1.5)
+const voices = slider(1, 0, 1.5)
+const gtr    = slider(1, 0, 1.5)
+
+$: s(arrange([1, "~"], [100, "bd*4"])).bank("linn9000")
+  .gain(.95).postgain(drums).preload(101)
+$: s(arrange([1, "~"], [100, "~ sd ~ sd"])).bank("linn9000")
+  .gain(.75).postgain(drums).room(.2).preload(101)
+$: s(arrange(
+    [1, "~"], [63, "~ cp ~ cp"], [1, "~ cp [cp cp cp cp] ~"], [11, "~ cp ~ cp"],
+    [1, "~ cp [~ cp ~ ~] cp"], [15, "~ cp ~ cp"], [1, "~ cp ~ [cp cp ~ ~]"], [8, "~ cp ~ cp"],
+  )).bank("linndrum").gain(.7).postgain(drums).room(.25).preload(101)
+$: s(arrange([1, "~"], [100, "<[hh [hh ~ hh hh] hh hh] hh*4>"])).bank("linn9000")
+  .gain(.35).postgain(drums).preload(101)
+$: s(arrange([1, "~"], [100, "<[[~ oh] ~ [~ oh] [~ oh]] [~ oh]*4>"])).bank("linn9000")
+  .gain(.3).postgain(drums).preload(101)
+$: s(arrange([1, "~"], [100, "[perc ~ ~ perc] [perc perc ~ ~] [perc ~ ~ perc] [perc perc ~ ~]"]))
+  .bank("linn9000").n(0).gain(.3).postgain(drums).preload(101)
+$: s(arrange([1, "~"], [100, "~ [~ ~ perc ~] ~ [~ ~ perc ~]"]))
+  .bank("linn9000").n(2).gain(.35).postgain(drums).preload(101)
+$: s(arrange([1, "~"], [100, "[~ ~ sh ~] [~ ~ sh sh] [~ ~ sh ~] [~ ~ sh sh]"]))
+  .bank("linndrum").gain(.3).postgain(drums).preload(101)
+$: s(arrange([100, "<~ [shaker_small*4 ~ ~ ~]>"], [1, "~"]))
+  .gain(.3).postgain(drums).preload(101)
+
+const FILL = {
+  f0: "~@6 mt mt@2 mt!7",
+  f1: "~@8 mt!3 mt@5",
+  f2: "~@6 mt!10",
+  f3: "~@8 mt!6 mt@2",
+  f4: "~@8 mt!4 mt@4",
+  f5: "mt",
+  f6: "~ mt@3 mt@2 mt!10",
+  f7: "~@2 mt@4 mt@4 mt!2 mt@3 mt",
+  f8: "~@6 mt@4 mt!2 mt@3 mt",
+}
+$: s(arrange(
+    [1, "<f0>"], [16, "<~ ~ ~ ~ ~ ~ ~ f1>"], [3, "~"], [1, "<f2>"],
+    [7, "~"], [1, "<f1>"], [7, "~"], [8, "<f3 ~ ~ ~>"],
+    [1, "<f4>"], [3, "~"], [2, "<f2 f5>"], [2, "~"],
+    [1, "<f1>"], [3, "~"], [1, "<f2>"], [7, "~"],
+    [1, "<f6>"], [7, "~"], [1, "<f3>"], [3, "~"],
+    [2, "<f0 f5>"], [2, "~"], [1, "<f4>"], [3, "~"],
+    [2, "<f7 f5>"], [2, "~"], [1, "<f1>"], [3, "~"],
+    [2, "<f8 f5>"], [2, "~"], [1, "<f1>"], [4, "~"],
+  ).pick(FILL)).bank("linn9000")
+  .gain(.7).postgain(drums).room(.2).preload(101)
+
+const BASS = {
+  n0: "eb1 ~ eb1!2 ~ c2 bb1 ~ ab1 ~ ab1 ~@3 eb1 ab1",
+  n1: "f1 ~ f1!2 ~ c2 bb1 ~@3 bb1!2 ~ c2 ~ bb1",
+  n2: "eb1 ~ eb1!2 ~ c2 bb1 ~ ab1 ~ ab1 ~@3 ab1!2",
+  n3: "f1 ~ f1!2 ~ c2 bb1 ~@3 ab1 ~ bb1 ab1 ~ db2",
+  n4: "bb1 ~ bb1!2 ~ db2 c2 ~ ab1 ~ bb1 ~@3 f1 bb1",
+  n5: "bb1 ~ ab1 bb1 ~ db2 c2 ~@7 f1 bb1",
+  n6: "bb1 ~ ab1 bb1 ~ db2 c2 ~ ab1 ~ bb1 ~@3 bb1!2",
+  n7: "eb1 ~ eb1!2 ~ eb1 ab1 ~@3 ab1!2 ~@2 f1 ab1",
+  n8: "bb1 ~ ab1 bb1 ~ db2 c2 ~ ab1 ~ bb1 ~@3 f1 bb1",
+  n9: "bb1 ~ ab1 bb1 ~ db2 c2 ~@7 f1 ab1",
+  n10: "eb2 ~ db2 eb2 ~ gb2 f2 ~ db2 ~ eb2 ~@3 f1 ab1",
+  n11: "bb1 ~ ab1 bb1 ~ db2 c2 ~@7 bb1 db2",
+}
+$: note(arrange(
+    [1, "~"], [8, "<n0 n1 n2 n3>"], [8, "<n4 n5 n6 n7>"], [4, "<n4 n5 n8 n9>"],
+    [8, "<n0 n1 n2 n3>"], [8, "<n4 n5 n6 n7>"], [4, "<n4 n5 n8 n9>"], [16, "<n0 n1 n2 n3>"],
+    [8, "<n10 n11>"], [8, "~"], [4, "<n4 n5 n8 n9>"], [24, "<n0 n1 n2 n3>"],
+  ).pick(BASS))
+  .s("sine").fm(3).fmh(1).fmdecay(.2).fmsustain(.1)
+  .decay(.3).sustain(.5).gain(.9).postgain(bass)
+  .preload(101)
+  ._punchcard()
+
+const RIFF = {
+  r0: "[db5,db6]@3 [eb5,eb6]@3 [ab4,ab5]@2",
+  r1: "[eb5,eb6]@6 [f5,f6]@6 [ab5,ab6] [gb5,gb6] [f5,f6] [db5,db6]",
+  r2: "~@12 [ab5,ab6] [gb5,gb6] [f5,f6] [db5,db6]",
+  r3: "~@7 [eb5,eb6]",
+  r4: "~@8 [f5,f6]@7 ~",
+  r5: "[bb4,bb5]@15 ~",
+}
+$: note(arrange(
+    [8, "<~ r0 r1 r0 r2 r0 r1 r0>"], [13, "~"], [7, "<r0 r1 r0 r2 r0 r1 r0>"], [13, "~"],
+    [16, "<r0 r1 r0 r2 r0 r1 r0 ~>"], [16, "~"], [3, "<r3 r4 r5>"], [24, "<~ r0 r1 r0 r2 r0 r1 r0>"],
+    [1, "~"],
+  ).pick(RIFF))
+  .s("sawtooth").lpf(1200).lpenv(3).lpdecay(.2).lpsustain(.3)
+  .gain(.22).postgain(keys).room(.3).delay(.15).delaytime(.4)
+
+const CHORDS = {
+  c0: "[gb3,bb3,db4]@3 [ab3,c4,eb4]@5",
+  c1: "[ab3,c4,eb4]@3 [f3,bb3,db4]@5",
+  c2: "[gb3,bb3,db4]@3 [ab3,c4,eb4]@4 [ab3,c4,eb4]",
+  c3: "~ [f3,ab3,db4] [f3,ab3,db4]@6",
+  c4: "[bb3,db4,f4]",
+  c5: "[ab3,c4,eb4]",
+}
+$: note(arrange(
+    [1, "~"], [6, "<c0 c1>"], [2, "<c2 c3>"], [8, "<c4 c5 c4 ~>"],
+    [4, "~"], [6, "<c0 c1>"], [2, "<c2 c3>"], [8, "<c4 c5 c4 ~>"],
+    [4, "~"], [16, "<c0 c1 c0 c1 c0 c1 c2 c3>"], [20, "~"], [24, "<c0 c1 c0 c1 c0 c1 c2 c3>"],
+  ).pick(CHORDS))
+  .s("supersaw").lpf(1800).attack(.01).release(.2)
+  .gain(.18).postgain(keys).room(.3)
+
+const PAD = {
+  p0: "[bb3,db4]@3 [c4,eb4]@3 [eb3,ab3]@2",
+  p1: "[c4,eb4]@3 [db4,f4]@3 ~@2",
+}
+$: note(arrange(
+    [8, "<~ p0 p1 p0>"], [13, "~"], [8, "<p0 p1 p0 ~>"], [12, "~"],
+    [16, "<p0 p1 p0 ~>"], [20, "~"], [24, "<p0 p1 p0 ~>"],
+  ).pick(PAD))
+  .s("gm_synth_strings_1").gain(.35).postgain(keys).room(.4)
+  .preload(101)
+
+const SAW = {
+  w0: "[bb3,db4,f4]@4 ~@2 [ab3,c4,eb4]@9 ~",
+  w1: "[eb4,gb4,bb4]@7 ~",
+  w2: "[c4,eb4,ab4]@7 ~",
+  w3: "[eb4,gb4,bb4] ~@2 [eb4,gb4,bb4] ~@2 [c4,eb4,ab4]@4 ~@6",
+}
+$: note(arrange(
+    [12, "~"], [1, "<w0>"], [3, "~"], [5, "<w0 w1 w2 w1 w3>"],
+    [11, "~"], [1, "<w0>"], [3, "~"], [5, "<w0 w1 w2 w1 w3>"],
+    [27, "~"], [1, "<w0>"], [3, "~"], [5, "<w0 w1 w2 w1 w3>"],
+    [24, "~"],
+  ).pick(SAW))
+  .s("sawtooth").lpf(2200).attack(.02).release(.2)
+  .gain(.15).postgain(keys).room(.3)
+
+const BRASS1 = {
+  s0: "~@10 [ab4,ab5]!2 [bb4,bb5] [db5,db6] ~ [db5,db6]",
+  s1: "~@8 [db5,db6]!2 ~@2 [db5,db6]!2 ~ [db5,db6]",
+  s2: "[ab4,ab5]",
+  s3: "~ [f4,f5] ~ [eb4,eb5] ~ [db4,db5] ~ [bb3,bb4]",
+}
+$: note(arrange(
+    [4, "~"], [1, "<s0>"], [3, "~"], [1, "<s1>"],
+    [6, "~"], [2, "<s2 s3>"], [8, "<~ ~ ~ s0>"], [3, "~"],
+    [1, "<s1>"], [6, "~"], [2, "<s2 s3>"], [8, "<~ ~ ~ s0>"],
+    [3, "~"], [1, "<s1>"], [3, "~"], [1, "<s0>"],
+    [3, "~"], [1, "<s1>"], [23, "~"], [16, "<s0 ~ ~ ~ s1 ~ ~ ~>"],
+    [1, "<s0>"], [3, "~"], [1, "<s1>"],
+  ).pick(BRASS1))
+  .s("gm_synth_brass_1").gain(.5).postgain(keys).room(.2)
+  .preload(101)
+
+const BRASS2 = {
+  t0: "~@12 [ab4,ab5]!2 [bb4,bb5] [db5,db6]",
+  t1: "~ [db5,db6] ~@14",
+  t2: "~@10 [db5,db6]!2 ~@2 [db5,db6]!2",
+  t3: "~ [ab4,ab5]@7",
+  t4: "~@2 [f4,f5] ~ [eb4,eb5] ~ [db4,db5] ~",
+  t5: "[bb3,bb4] ~@3",
+}
+$: note(arrange(
+    [4, "~"], [2, "<t0 t1>"], [2, "~"], [2, "<t2 t1>"],
+    [5, "~"], [3, "<t3 t4 t5>"], [8, "<~ ~ t0 t1>"], [2, "~"],
+    [2, "<t2 t1>"], [5, "~"], [3, "<t3 t4 t5>"], [8, "<~ ~ t0 t1>"],
+    [2, "~"], [2, "<t2 t1>"], [2, "~"], [2, "<t0 t1>"],
+    [2, "~"], [2, "<t2 t1>"], [22, "~"], [16, "<t0 t1 ~ ~ t2 t1 ~ ~>"],
+    [2, "<t0 t1>"], [2, "~"], [1, "<t2>"],
+  ).pick(BRASS2))
+  .s("gm_synth_brass_1").gain(.5).postgain(keys).room(.2)
+  .preload(101)
+
+const LEAD = {
+  v0: "~@4 bb3@2 c4 ~ db4@2 db4 ~ eb4@2 bb3@2",
+  v1: "~ bb3!2 c4 db4 bb3 ~ ab3",
+  v2: "ab4 ~ ab4 eb4@5",
+  v3: "~@2 bb3 ~ bb3@2 c4@2 db4 ~ bb3 ~ db4@2 eb4@2",
+  v4: "~@2 c4@2 bb3@2 ab3@9 ~",
+  v5: "~@2 bb3@2 bb3@2 c4@2 db4 ~ bb3@2 ab3@2 ~@2",
+  v6: "eb4!3 f4 eb4@2 ~@2",
+  v7: "db4@10 eb4 ~ f4@2 db4 ~",
+  v8: "eb4!3 f4 eb4@2 ab3@2",
+  v9: "~@4 bb3 c4 db4 bb3",
+  v10: "~@2 eb4@2 f4 ~ eb4@3 ~@3 ab3 bb3 db4 bb3",
+  v11: "f4@2 ~ f4@3 eb4@4 ~@2 ab3 bb3 c4 bb3",
+  v12: "eb4@2 ~ eb4@3 db4@4 ~@2 ab3 bb3 db4 bb3",
+  v13: "db4@2 eb4 bb3@2 ab3 ~ ab3",
+  v14: "eb4@2 ~@2 db4@4 ~@4 ab3 bb3 db4 bb3",
+  v15: "f4@2 ~ f4@2 ~ eb4@4 ~@2 ab3 bb3 c4 bb3",
+  v16: "ab4@4 c4@2 db4@5 ~ ab3 bb3 db4 bb3",
+  v17: "db4@2 eb4 bb3@3 ~ ab3",
+  v18: "db4!2 ~@2",
+  v19: "~@2 c4@2 db4@2 bb3 ~ db4@2 eb4@3 ~@3",
+  v20: "~@2 c4 ~ bb3@2 ab3@8 ~@2",
+  v21: "~@2 bb3@2 bb3 ~ c4@2 db4 ~ bb3@2 ab3@3 ~",
+  v22: "~@2 ab4@2 ab4 ~ eb4@3 ~ f4 ~ eb4@2 db4@2",
+  v23: "~@2 c4 ~ db4@2 bb3 ~ db4 ~ bb3@2 db4 ~ eb4 ~",
+  v24: "~@2 c4@2 bb3@2 ab3@7 ~@3",
+  v25: "~@2 bb3@2 bb3@2 c4 ~ db4@2 bb3@2 ab3@3 ~",
+  v26: "~@2 eb4@2 f4 ~ f4@4 eb4@3 ~@3",
+  v27: "db4@10 eb4 ~ f4@2 eb4@2",
+  v28: "~@2 eb4@2 eb4@2 f4 ~ eb4@4 ab3@4",
+  v29: "~@6 ab3 ~ bb3@2 c4@2 db4@2 bb3@2",
+  v30: "~@2 eb4@2 f4@2 eb4@3 ~@3 ab3 bb3 db4 bb3",
+  v31: "db4@4 db4@4 ~@4 ab3 bb3 db4 bb3",
+  v32: "~@2 ab3 bb3 db4 bb3 f4@2 ab3 bb3 db4 bb3 f4@2 ~@2",
+}
+$: note(arrange(
+    [9, "~"], [8, "<v0 ~ v1 v2 v3 v4 v5 v6>"], [8, "<v7 v8 v9 v10 v11 v12 v13 v14>"], [8, "<v15 v16 v17 v18 v19 v20 v21 v22>"],
+    [8, "<v23 v24 v25 v26 v27 v28 v29 v30>"], [8, "<v11 v12 v13 v14 v15 v16 v17 v31>"], [8, "<v11 v12 v13 v14 v15 v16 v17 v18>"], [4, "~"],
+    [4, "<v32 ~>"], [8, "<v19 v20 v21 v22 v23 v24 v25 v26>"], [4, "<v7 v8 v9 v10>"], [16, "<v11 v12 v13 v14 v15 v16 v17 v31>"],
+    [8, "<v11 v12 v13 v14 v15 v16 v17 v18>"],
+  ).pick(LEAD))
+  .transpose(12)
+  .s("square").lpf(2600).attack(.01).decay(.2).sustain(.7).release(.1)
+  .vib(5).vibmod(.08)
+  .gain(.28).postgain(lead).room(.3).delay(.2).delaytime(.265)
+
+const HARM1 = {
+  h0: "~@4 ab4 eb4@3",
+  h1: "~@10 eb4@3 ~@3",
+  h2: "~@5 ab3@3",
+  h3: "~@10 eb4@3 ~ f4 ~",
+  h4: "eb4 db4 ~@6",
+  h5: "~@5 f4@2 eb4",
+}
+$: note(arrange(
+    [12, "~"], [1, "<h0>"], [7, "~"], [1, "<h1>"],
+    [9, "~"], [7, "<h2 ~ h3 h4 h2 ~ h5>"], [29, "~"], [7, "<h2 ~ h3 h4 h2 ~ h5>"],
+    [3, "~"], [1, "<h1>"], [24, "~"],
+  ).pick(HARM1))
+  .transpose(12).s("square").lpf(2000).gain(.14).postgain(lead).room(.3)
+
+const HARM2 = {
+  i0: "~@6 ab4 eb4",
+  i1: "~@7 eb4",
+  i2: "~@7 ab3",
+  i3: "~@2 f4 ~ eb4@2 db4@2 ~@8",
+  i4: "~@7 f4",
+  i5: "~@2 eb4@3 ~@11",
+}
+$: note(arrange(
+    [12, "~"], [1, "<i0>"], [7, "~"], [1, "<i1>"],
+    [9, "~"], [8, "<i2 ~ i1 i3 i2 ~ i4 i5>"], [28, "~"], [8, "<i2 ~ i1 i3 i2 ~ i4 i5>"],
+    [2, "~"], [1, "<i1>"], [24, "~"],
+  ).pick(HARM2))
+  .transpose(12).s("square").lpf(2000).gain(.14).postgain(lead).room(.3)
+
+const BACKING = {
+  b0: "[f4,ab4,db5]@2 ~ [f4,ab4,db5]@3 [eb4,ab4,c5]@2 ~@8",
+  b1: "[eb4,ab4,c5]@2 ~ [eb4,ab4,c5]@3 [db4,f4,bb4]@4 ~@6",
+  b2: "~@7 [c4,eb4,ab4]",
+  b3: "[eb4,ab4,c5] ~ [f4,ab4,db5]@3 ~@3",
+  b4: "[f4,ab4,db5]@2 ~ [f4,ab4,db5]@2 ~ [eb4,ab4,c5]@4 ~@6",
+  b5: "[eb4,ab4,c5]@4 [eb4,ab4,c5]@2 [db4,f4,bb4]@5 ~@5",
+  b6: "[eb4,ab4,c5]@3 ~ [f4,ab4,db5]@8 ~@4",
+}
+$: note(arrange(
+    [21, "~"], [8, "<b0 b1 b2 b3 b4 b5 ~ b6>"], [12, "~"], [16, "<b0 b1 b2 b3 b4 b5 ~ b6>"],
+    [8, "<~ b0>"], [12, "~"], [24, "<b0 b1 b2 b3 b4 b5 ~ b6>"],
+  ).pick(BACKING))
+  .s("gm_synth_choir").gain(.5).postgain(voices).room(.4)
+  .preload(101)
+
+const VOX = {
+  x0: "ab4",
+  x1: "ab4@3 ~",
+  x2: "[db4,f4]",
+  x3: "[c4,eb4]",
+  x4: "~@3 ab3",
+}
+$: note(arrange(
+    [5, "~"], [2, "<x0 x1>"], [2, "~"], [8, "<x2 x3 x2 ~>"],
+    [4, "~"], [8, "<x0 x1 ~ ~>"], [8, "<x2 x3 x2 ~>"], [4, "~"],
+    [12, "<x0 x1 ~ ~>"], [3, "<x0 x1 ~>"], [8, "<x4 x0>"], [13, "~"],
+    [24, "<x0 x1 ~ ~>"],
+  ).pick(VOX))
+  .s("gm_voice_oohs").gain(.4).postgain(voices).room(.4)
+  .preload(101)
+
+const MUTED = {
+  m0: "~@15 gb3",
+  m1: "~@2 ab2 ~@2 ab2 ~ ab2 ~@2 ab2 ~@2 ab2 ~ ab2",
+  m2: "~@2 ab2 ~@2 ab2 ~ ab2 ~@2 ab3 ~ bb3 db4 ~ gb3",
+  m3: "f3 ~@15",
+  m4: "~@11 ab3 db4!2 ~ gb3",
+  m5: "~@11 ab3 db4!2 ab3 ~",
+  m6: "~@9 eb2 f2!2 ab2 bb2 ~ bb2",
+  m7: "~@9 bb2!3 db3 eb3 ~ eb3",
+  m8: "~@9 bb2!3 db3 eb3 ~@2",
+  m9: "~@12 db4!2 ~ gb3",
+}
+$: note(arrange(
+    [36, "~"], [1, "<m0>"], [3, "<m1>"], [2, "<m2 m3>"],
+    [6, "~"], [1, "<m4>"], [7, "~"], [1, "<m5>"],
+    [6, "<m6 m7>"], [2, "<m6 m8>"], [7, "~"], [1, "<m0>"],
+    [3, "<m1>"], [2, "<m2 m3>"], [16, "<~ ~ m9 ~ ~ ~ m4 ~>"], [2, "~"],
+    [1, "<m9>"], [3, "~"], [1, "<m4>"],
+  ).pick(MUTED))
+  .s("gm_electric_guitar_muted").gain(.6).postgain(gtr).room(.2)
+  .preload(101)
+
+const CLEAN = {
+  g0: "[db4,f4,bb4]@2 ~ [db4,f4,bb4] ~@2 [db4,f4,bb4] ~ [db4,f4,bb4]@2 ~ [db4,f4,bb4] ~@2 [db4,f4,bb4] ~",
+}
+$: note(arrange(
+    [57, "~"], [8, "<g0 ~>"], [36, "~"],
+  ).pick(CLEAN))
+  .s("gm_electric_guitar_clean").gain(.4).postgain(gtr).room(.3)
+  .preload(101)
+
+await Promise.all(loading)
