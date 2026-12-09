@@ -319,11 +319,14 @@ async function start() {
   };
   const linkShown = () => link.classList.contains('shown');
   window.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
     if (!linkShown()) link.classList.toggle('over', !walk.locked() && onLabel(event));
   });
   // Heard before the walker's own click, which would take the mouse for looking round.
   renderer.domElement.addEventListener('click', (event) => {
     if (linkShown()) { link.classList.remove('shown'); return; }
+    // A finger's tap on the card shows the link to be tapped.
+    if (walk.touched) { if (onLabel(event)) link.classList.add('shown'); return; }
     if (!walk.locked() || !onLabel()) return;
     event.stopImmediatePropagation();
     document.exitPointerLock();
@@ -385,6 +388,18 @@ async function start() {
     if (event.target.closest?.('input[type=text], textarea, [contenteditable]')) return;
     hush();
   });
+  // The button a touch screen has in place of X: it stops what is sounding, and with
+  // nothing sounding plays the pattern again.
+  const toggle = document.getElementById('sound');
+  const sounding = () => listening() || !!editor.strudel?.playing;
+  toggle.addEventListener('click', async () => {
+    toggle.blur();
+    if (sounding()) return hush();
+    hushed = false;
+    await sound.audio();
+    said.textContent = (await editor.start()) ? 'pattern' : said.textContent;
+  });
+  setInterval(() => { toggle.textContent = sounding() ? '\u25a0 stop' : '\u25b6 play'; }, 250);
   for (const button of document.querySelectorAll('[data-listen]')) {
     button.addEventListener('click', () => {
       if (button.dataset.listen === 'files') picker.click();

@@ -2,6 +2,10 @@
 // about (Esc gives it back; dragging looks about too); W A S D or the arrow keys walk,
 // shift runs and space jumps. The walker is kept inside the walls.
 //
+// On a touch screen a thumb put down on the left half of the picture is a stick, which
+// shows where it landed: pushed a little it walks, pushed to its edge it runs. A finger
+// dragged anywhere else turns the head. There is no jumping by touch.
+//
 // Off the floor the walker moves as in Quake's CPM physics. A push only adds pace up to a
 // limit measured along the push itself, so pushing across the way one is going while
 // turning into it adds pace with no top (strafe jumping). Sideways alone turns sharply,
@@ -51,6 +55,21 @@ const SINK = 0.012;
 const SINK_MOST = 0.12;
 const SINK_SEC = 0.12;
 
+// Radians the head turns for each pixel a finger is dragged, at a look of 1.
+const TOUCH_TURN = 0.005;
+// How far the stick is pushed to its edge, in pixels; the share of that under which it is
+// at rest, and the share at which walking pace is reached. Past that it rises to a run.
+const STICK_PX = 56;
+const STICK_REST = 0.12;
+const STICK_WALK = 0.7;
+
+const STYLE = `
+#stick { position: fixed; width: ${STICK_PX * 2}px; height: ${STICK_PX * 2}px; margin: -${STICK_PX}px 0 0 -${STICK_PX}px; border-radius: 50%;
+  border: 1px solid rgba(255, 233, 207, 0.28); background: rgba(12, 10, 9, 0.22); pointer-events: none; display: none; }
+#stick.held { display: block; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 233, 207, 0.32); }
+`;
+
 const KEYS = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
@@ -89,15 +108,78 @@ export function createWalk(camera, element, { bounds }) {
   let on = false;
   let dragging = false;
 
+  // The stick under a thumb and the finger that turns the head: which touch each is, where
+  // it was, and for the stick how far it is pushed each way, from -1 to 1.
+  const stick = { id: null, fromX: 0, fromY: 0, x: 0, y: 0 };
+  const gaze = { id: null, x: 0, y: 0 };
+  // Whether the picture was last touched with a finger, which has no use for the mouse.
+  let touched = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
+  const pad = Object.assign(document.createElement('div'), { id: 'stick' });
+  const knob = pad.appendChild(document.createElement('i'));
+  document.body.append(pad);
+  element.style.touchAction = 'none';
+  const letGo = () => {
+    stick.id = gaze.id = null;
+    stick.x = stick.y = 0;
+    pad.classList.remove('held');
+  };
+  const onTouch = (event) => {
+    touched = true;
+    if (!on) return;
+    event.preventDefault();
+    if (stick.id === null && event.clientX < window.innerWidth / 2) {
+      Object.assign(stick, { id: event.pointerId, fromX: event.clientX, fromY: event.clientY, x: 0, y: 0 });
+      pad.style.left = `${event.clientX}px`;
+      pad.style.top = `${event.clientY}px`;
+      knob.style.transform = '';
+      pad.classList.add('held');
+    } else if (gaze.id === null) {
+      Object.assign(gaze, { id: event.pointerId, x: event.clientX, y: event.clientY });
+    }
+  };
+  const onTouchMove = (event) => {
+    if (event.pointerId === stick.id) {
+      let x = (event.clientX - stick.fromX) / STICK_PX;
+      let y = (event.clientY - stick.fromY) / STICK_PX;
+      const far = Math.hypot(x, y);
+      if (far > 1) { x /= far; y /= far; }
+      stick.x = x;
+      stick.y = y;
+      knob.style.transform = `translate(${x * STICK_PX}px, ${y * STICK_PX}px)`;
+    } else if (event.pointerId === gaze.id) {
+      asked.turn -= (event.clientX - gaze.x) * TOUCH_TURN * feel.look;
+      asked.tip = MathUtils.clamp(asked.tip - (event.clientY - gaze.y) * TOUCH_TURN * feel.look, -TIP_MOST, TIP_MOST);
+      gaze.x = event.clientX;
+      gaze.y = event.clientY;
+    }
+  };
+  const onTouchEnd = (event) => {
+    if (event.pointerId === stick.id) {
+      stick.id = null;
+      stick.x = stick.y = 0;
+      pad.classList.remove('held');
+    } else if (event.pointerId === gaze.id) gaze.id = null;
+  };
+
   const locked = () => document.pointerLockElement === element;
   const onMove = (event) => {
+    if (event.pointerType === 'touch') { onTouchMove(event); return; }
     if (!on || !(locked() || dragging)) return;
     asked.turn -= event.movementX * TURN * feel.look;
     asked.tip = MathUtils.clamp(asked.tip - event.movementY * TURN * feel.look, -TIP_MOST, TIP_MOST);
   };
-  element.addEventListener('click', () => { if (on && !locked()) element.requestPointerLock?.()?.catch?.(() => {}); });
-  element.addEventListener('pointerdown', () => { dragging = true; });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  element.addEventListener('click', () => { if (on && !touched && !locked()) element.requestPointerLock?.()?.catch?.(() => {}); });
+  element.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') { onTouch(event); return; }
+    touched = false;
+    dragging = true;
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') onTouchEnd(event);
+    else dragging = false;
+  });
+  window.addEventListener('pointercancel', onTouchEnd);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('keydown', (event) => {
     if (!on || event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
@@ -111,7 +193,7 @@ export function createWalk(camera, element, { bounds }) {
     down.delete(event.code);
     if (event.code === 'Space') leap.held = leap.fresh = false;
   });
-  window.addEventListener('blur', () => { down.clear(); leap.held = leap.fresh = false; });
+  window.addEventListener('blur', () => { down.clear(); leap.held = leap.fresh = false; letGo(); });
   let running = false;
   window.addEventListener('keydown', (event) => { if (event.key === 'Shift') running = true; });
   window.addEventListener('keyup', (event) => { if (event.key === 'Shift') running = false; });
@@ -148,6 +230,7 @@ export function createWalk(camera, element, { bounds }) {
     on = false;
     down.clear();
     leap.held = leap.fresh = false;
+    letGo();
     if (locked()) document.exitPointerLock();
   }
 
@@ -162,8 +245,19 @@ export function createWalk(camera, element, { bounds }) {
     let across = 0;
     let along = 0;
     for (const code of down) { across += KEYS[code][0]; along += KEYS[code][1]; }
+    let top = feel.speed * (running ? feel.run : 1);
+    // With no key down the stick is what pushes, and how far it is pushed sets the pace.
+    if (!across && !along) {
+      const far = Math.hypot(stick.x, stick.y);
+      if (far > STICK_REST) {
+        across = stick.x;
+        along = stick.y;
+        top = far < STICK_WALK
+          ? feel.speed * (far - STICK_REST) / (STICK_WALK - STICK_REST)
+          : feel.speed * (1 + (feel.run - 1) * (far - STICK_WALK) / (1 - STICK_WALK));
+      }
+    }
     const length = Math.hypot(across, along) || 1;
-    const top = feel.speed * (running ? feel.run : 1);
     const sin = Math.sin(facing.turn);
     const cos = Math.cos(facing.turn);
     // The way the keys push, as a direction on the floor (nothing when no key is down).
@@ -243,11 +337,13 @@ export function createWalk(camera, element, { bounds }) {
   }));
 
   // Takes the mouse for looking about, where the browser allows it without a click.
-  const lock = () => { if (on && !locked()) element.requestPointerLock?.()?.catch?.(() => {}); };
+  const lock = () => { if (on && !touched && !locked()) element.requestPointerLock?.()?.catch?.(() => {}); };
 
   return {
     feel, sliders, switches, stand, start, stop, update, lock, locked,
     get on() { return on; },
+    // Whether the picture was last touched with a finger and not a mouse.
+    get touched() { return touched; },
     // Pace over the floor in m/s, and the height of the feet above it.
     get pace() { return Math.hypot(pace.x, pace.z); },
     get up() { return up; },

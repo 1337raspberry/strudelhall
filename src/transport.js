@@ -19,6 +19,12 @@ body.still #transport { display: none; }
 #transport .name { flex: 0 1 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #transport .time { flex: none; color: #7d786f; font-variant-numeric: tabular-nums; }
 #transport input { flex: 1 1 120px; min-width: 60px; margin: 0; accent-color: #c9c4bb; }
+@media (hover: none) and (pointer: coarse) {
+  #transport { left: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); font-size: 13px; }
+  #transport button { padding: 11px 12px; min-width: 40px; }
+  #transport .name { flex: 0 1 90px; }
+  #transport input { height: 30px; }
+}
 body.dropping::after { content: 'drop music to play it'; position: fixed; inset: 12px; display: grid; place-items: center; color: #fff;
   font: 14px ui-monospace, Menlo, monospace; border: 1px dashed rgba(255, 255, 255, 0.5); border-radius: 6px; background: rgba(0, 0, 0, 0.35); pointer-events: none; }
 `;

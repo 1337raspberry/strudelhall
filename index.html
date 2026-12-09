@@ -74,6 +74,21 @@
       @keyframes ask { 50% { opacity: 0.45; } }
       #how { display: none; opacity: 0.6; }
       body.walking #how { display: inline; }
+      /* A touch screen: no keys and no mouse, so nothing that needs them is shown, and what
+         is left is made a size a thumb can hit. */
+      #sound, #intro dl.touch { display: none; }
+      @media (hover: none) and (pointer: coarse) {
+        html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        canvas { height: 100dvh; }
+        #sharing, #patterns, #how, body.walking #how, body.walking #dot { display: none; }
+        #sound { display: block; }
+        #intro dl.keys { display: none; }
+        #intro dl.touch { display: grid; }
+        #bar { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); align-items: center; font-size: 13px; }
+        #bar button { padding: 13px 14px; }
+        #bar a { margin-left: auto; padding: 13px 4px; }
+        #link.shown { padding: 14px 16px; font-size: 13px; }
+      }
     </style>
   </head>
   <body>
@@ -81,13 +96,17 @@
       <div class="inner">
         <h1>pulsr</h1>
         <div class="line"><i></i></div>
-        <dl>
+        <dl class="keys">
           <dt>mouse</dt><dd>look round</dd>
           <dt>W A S D</dt><dd>walk</dd>
           <dt>shift</dt><dd>run</dd>
           <dt>esc</dt><dd>let go of the mouse</dd>
           <dt>E</dt><dd>edit the music</dd>
           <dt>X</dt><dd>stop the sound</dd>
+        </dl>
+        <dl class="touch">
+          <dt>left thumb</dt><dd>walk</dd>
+          <dt>drag</dt><dd>look round</dd>
         </dl>
         <p>Turn your sound on.<br />Headphones for the best experience.</p>
         <p class="state">loading</p>
@@ -97,6 +116,7 @@
       <button id="sharing">Share desktop audio</button>
       <button data-listen="files">play a file</button>
       <button id="patterns" title="the pattern editor (E)">open strudel music editor</button>
+      <button id="sound">&#9632; stop</button>
       <span id="said"></span>
       <span id="how">esc to take back the mouse · X to stop the sound</span>
       <a id="source" href="https://github.com/1337raspberry/strudelhall" target="_blank" rel="noopener" title="the source of this page, under the GNU AGPL 3.0 or later">source</a>

@@ -52,7 +52,7 @@ export function createIntro({ parts, onEnter }) {
       ready = true;
       for (const part of parts) along[part] = 1;
       show();
-      says.textContent = 'click when ready';
+      says.textContent = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 'tap when ready' : 'click when ready';
       screen.classList.add('ready');
     },
     // Taken away without a click, when the page cannot start.

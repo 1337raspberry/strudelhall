@@ -45,6 +45,19 @@ body.still #debug-tab, body.intro #debug-tab { display: none; }
 #debug input:disabled + * , #debug label.off { cursor: default; color: #7d786f; }
 #debug button.on { background: rgba(255, 255, 255, 0.16); color: #fff; }
 body.still #debug { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  #debug-tab { font-size: 13px; }
+  #debug-tab button { padding: 12px 14px; }
+  #debug { top: 62px; width: min(320px, calc(100vw - 24px)); box-sizing: border-box; font-size: 13px; line-height: 2.3;
+    max-height: calc(100dvh - 140px - env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  #debug h4 { margin: 10px 0 0; }
+  #debug button { padding: 6px 10px; }
+  #debug .row { gap: 6px; }
+  #debug input[type=checkbox] { width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: middle; }
+  #debug .slide:not([hidden]) { grid-template-columns: 76px 1fr 58px; min-height: 36px; }
+  #debug .slide input { height: 30px; }
+  #debug .foot button { padding: 8px 6px; line-height: 1.4; }
+}
 `;
 
 // `groups` is a list of { title, switches: [{ name, note, at, get, set }], sliders: [{ name,
