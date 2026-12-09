@@ -41,6 +41,16 @@
       body.walking #dot { display: block; }
       body.still #dot, body.intro #dot { display: none; }
       #dot.over { opacity: 0.75; transform: scale(1.8); }
+      /* The wall label's link: unseen over the whole picture while the pointer is on the card,
+         or shown in the middle of it to be clicked. */
+      #link { position: fixed; display: none; color: #e8dccb; text-decoration: none; font: 12px/1 ui-monospace, Menlo, monospace; }
+      #link span { display: none; }
+      #link.over { display: block; inset: 0; cursor: pointer; }
+      #link.shown { display: block; inset: auto; left: 50%; top: 50%; transform: translate(-50%, 28px); padding: 9px 13px;
+        border: 1px solid #5a5148; border-radius: 3px; background: rgba(12, 10, 9, 0.86); }
+      #link.shown span { display: inline; }
+      #link.shown:hover { border-color: #cdbfae; }
+      body.still #link, body.intro #link { display: none; }
       body.intro #bar, body.intro #debug { visibility: hidden; }
       /* The opening screen: warm light on near black, as the cords are in the hall. */
       #intro { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; box-sizing: border-box; padding: 32px 24px;
@@ -93,6 +103,7 @@
     </div>
     <input id="picker" type="file" accept="audio/*" multiple hidden />
     <div id="dot"></div>
+    <a id="link" target="_blank" rel="noopener"><span></span></a>
     <div id="note"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

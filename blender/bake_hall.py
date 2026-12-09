@@ -304,11 +304,14 @@ def build_hall(materials):
             bench(b, side * (wide / 2 - PLAN['room']['pierDeep'] - 0.45 * MAN), z, True)
 
     # The door, in the middle of the front wall: a steel frame and two leaves.
+    # It is drawn to a person's size and then made the plan's `door.scale` times as wide and
+    # as high, from the floor up: D is units to a metre of that drawing.
     front = long / 2
     M = MAN
-    b.box('steel', (2.0 * M, 2.5 * M, 0.16 * M), (0, 1.25 * M, front - 0.08 * M), skip=('+z', '-y'))
+    D = M * PLAN['door']['scale']
+    b.box('steel', (2.0 * D, 2.5 * D, 0.16 * M), (0, 1.25 * D, front - 0.08 * M), skip=('+z', '-y'))
     for side in (-1, 1):
-        b.box('cabinet', (0.9 * M, 2.3 * M, 0.05 * M), (side * 0.46 * M, 1.15 * M, front - 0.185 * M), skip=('+z', '-y'))
+        b.box('cabinet', (0.9 * D, 2.3 * D, 0.05 * M), (side * 0.46 * D, 1.15 * D, front - 0.185 * M), skip=('+z', '-y'))
 
     # The wall label, on the left wall a few steps in from the door: the card alone. The page
     # draws its words, and takes the light baked here.

@@ -87,6 +87,13 @@ const SIGN_GLOW = 2.2;
 // The wall label, from the plan: how far along the wall from the door it hangs and how
 // high its middle is, its width and height, and how far it stands off the wall, in metres.
 const LABEL = plan.label;
+// The door is drawn to a person's size and then made this many times as wide and as high,
+// from the floor up. D is the hall's units to a metre of that drawing.
+const DOOR_SCALE = plan.door.scale;
+const D = M * DOOR_SCALE;
+// The door as drawn, in metres: how high a leaf is, and half the width, the height and the
+// depth of the frame round the two.
+const DRAWN = { leaf: 2.3, frame: [1, 2.5, 0.16] };
 // The picture light over the label: how far above the label's top edge and how far out
 // from the wall its lamp is, in metres; the half angles, in degrees, inside which its beam
 // is full and outside which there is none; its strength and its colour.
@@ -225,7 +232,7 @@ export async function createRoom({ tint, onFile = () => {} }) {
     // The horns are the back wall's own concrete, cast in one with it.
     horn: lit(concrete(plan.tones.wall, { panels: false })),
     steel: lit(steel(plan.tones.steel)),
-    cabinet: lit(door(plan.tones.door)),
+    cabinet: lit(door(plan.tones.door, DOOR_SCALE)),
     metal: lit(plain([0.42, 0.42, 0.44], 0.85)),
     casing: lit(plain([0.05, 0.05, 0.055], 0.4)),
     cone: lit(plain(plan.tones.cone, 0.1)),
@@ -240,12 +247,14 @@ export async function createRoom({ tint, onFile = () => {} }) {
   const group = model.scene;
   let ground = null;
   let leaves = null;
+  let frame = null;
   let plaque = null;
   group.traverse((object) => {
     if (!object.isMesh) return;
     const name = object.material.name;
     if (name === 'floor') ground = object;
     if (name === 'cabinet') leaves = object;
+    if (name === 'steel') frame = object;
     // The door's old pull handles and the plugs in the horns' throats give way to what is
     // made below.
     // So does the board on the wall, and the lines that stood in for its words.
@@ -254,6 +263,7 @@ export async function createRoom({ tint, onFile = () => {} }) {
     object.material = materials[name] ?? materials.wall;
   });
   group.add(mirror.target);
+  resize(leaves, frame);
   furnish(group, materials, leaves, plaque, lit);
 
   // The uplights' own strips, let into the floor under each horn.
@@ -270,6 +280,38 @@ export async function createRoom({ tint, onFile = () => {} }) {
   const reflect = (yes) => { ground.material = yes ? polished : dull; };
 
   return { group, reflect, daylight, lamps, glows };
+}
+
+// Brings the model's door to the size the plan gives it, about the middle of its foot. A
+// model baked before the plan's door changed size is stretched to it, its baked light with
+// it; one baked since is already that size and is left as it is.
+function resize(leaves, frame) {
+  const high = (mesh) => {
+    const at = mesh.geometry.attributes.position;
+    let top = 0;
+    for (let i = 0; i < at.count; i++) top = Math.max(top, at.getY(i));
+    return top;
+  };
+  // How many times its drawn size the model's door is, and how much more it has to grow.
+  const now = high(leaves) / (DRAWN.leaf * M);
+  const grow = DOOR_SCALE / now;
+  if (Math.abs(grow - 1) < 1e-3) return;
+  const stretch = (mesh, ours) => {
+    const at = mesh.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      if (!ours(at.getX(i), at.getY(i), at.getZ(i))) continue;
+      at.setXY(i, at.getX(i) * grow, at.getY(i) * grow);
+    }
+    at.needsUpdate = true;
+    mesh.geometry.computeBoundingBox();
+    mesh.geometry.computeBoundingSphere();
+  };
+  stretch(leaves, () => true);
+  // The frame is one mesh with the rest of the room's steel: its corners are those within
+  // its own box at the front wall.
+  const [half, top, deep] = DRAWN.frame.map((n, i) => n * M * (i < 2 ? now : 1) + 1e-3);
+  const front = plan.room.long / 2;
+  stretch(frame, (x, y, z) => Math.abs(x) < half && y < top && z > front - deep);
 }
 
 // What is added to the baked room as the page opens, with no light baked for it: the dark
@@ -339,25 +381,25 @@ function furnish(group, materials, leaves, plaque, lit) {
     for (let i = 0; i < uvs.length; i += 2) uvs.set([lightOf[side].x, lightOf[side].y], i);
     geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
     const mesh = new Mesh(geometry, material);
-    mesh.position.set(x * M, y * M, face - z * M);
+    mesh.position.set(x * D, y * D, face - z * D);
     group.add(mesh);
     return mesh;
   };
   for (const side of [-1, 1]) {
     // A push bar across the leaf: press it and the door opens.
-    const bar = fitted(new CylinderGeometry(0.017 * M, 0.017 * M, 0.72 * M, 16), materials.metal, side, side * 0.46, 1.02, 0.075);
+    const bar = fitted(new CylinderGeometry(0.017 * D, 0.017 * D, 0.72 * D, 16), materials.metal, side, side * 0.46, 1.02, 0.075);
     bar.rotation.z = Math.PI / 2;
     for (const end of [-1, 1]) {
-      fitted(new BoxGeometry(0.05 * M, 0.13 * M, 0.085 * M), materials.casing, side, side * 0.46 + end * 0.36, 1.02, 0.0425);
+      fitted(new BoxGeometry(0.05 * D, 0.13 * D, 0.085 * D), materials.casing, side, side * 0.46 + end * 0.36, 1.02, 0.0425);
     }
-    fitted(new BoxGeometry(0.78 * M, 0.06 * M, 0.012 * M), materials.metal, side, side * 0.46, 1.02, 0.006);
+    fitted(new BoxGeometry(0.78 * D, 0.06 * D, 0.012 * D), materials.metal, side, side * 0.46, 1.02, 0.006);
     // A closer at the head of the leaf, and its arm up to the frame.
-    fitted(new BoxGeometry(0.26 * M, 0.06 * M, 0.05 * M), materials.metal, side, side * 0.66, 2.2, 0.025);
-    fitted(new BoxGeometry(0.3 * M, 0.012 * M, 0.02 * M), materials.metal, side, side * 0.5, 2.236, 0.06);
-    fitted(new BoxGeometry(0.03 * M, 0.03 * M, 0.06 * M), materials.metal, side, side * 0.36, 2.236, 0.03);
+    fitted(new BoxGeometry(0.26 * D, 0.06 * D, 0.05 * D), materials.metal, side, side * 0.66, 2.2, 0.025);
+    fitted(new BoxGeometry(0.3 * D, 0.012 * D, 0.02 * D), materials.metal, side, side * 0.5, 2.236, 0.06);
+    fitted(new BoxGeometry(0.03 * D, 0.03 * D, 0.06 * D), materials.metal, side, side * 0.36, 2.236, 0.03);
     // Hinges on the frame's side.
     for (const y of [0.25, 1.15, 2.05]) {
-      fitted(new CylinderGeometry(0.011 * M, 0.011 * M, 0.11 * M, 10), materials.metal, side, side * 0.915, y, 0.008);
+      fitted(new CylinderGeometry(0.011 * D, 0.011 * D, 0.11 * D, 10), materials.metal, side, side * 0.915, y, 0.008);
     }
   }
 
@@ -419,11 +461,11 @@ function furnish(group, materials, leaves, plaque, lit) {
   drawn.anisotropy = 8;
   const glowing = new MeshBasicNodeMaterial({ fog: false });
   glowing.colorNode = texture(drawn).rgb.mul(SIGN_GLOW);
-  const signFace = new Mesh(new PlaneGeometry(size[0] * M, size[1] * M), glowing);
-  signFace.position.set(0, 2.72 * M, face - 0.071 * M);
+  const signFace = new Mesh(new PlaneGeometry(size[0] * D, size[1] * D), glowing);
+  signFace.position.set(0, 2.72 * D, face - 0.071 * D);
   signFace.rotation.y = Math.PI;
   group.add(signFace);
-  fitted(new BoxGeometry((size[0] + 0.03) * M, (size[1] + 0.03) * M, 0.07 * M), materials.casing, 1, 0, 2.72, 0.035);
+  fitted(new BoxGeometry((size[0] + 0.03) * D, (size[1] + 0.03) * D, 0.07 * D), materials.casing, 1, 0, 2.72, 0.035);
 }
 
 // The label's face: who made the piece, what it is called and when, what it is made of,

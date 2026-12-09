@@ -41,7 +41,7 @@ const LABEL_OPENS = 'https://github.com/1337raspberry';
 const LABEL_REACH = 4;
 // Seconds between the visitor coming in and the opening pattern being played: time to see
 // the cords hanging flat and to take a few steps.
-const OPENING_AFTER_SEC = 3.5;
+const OPENING_AFTER_SEC = 2;
 // The page is ready to be come into once it has drawn this many frames in a row on time
 // (a frame is late past this many milliseconds), or this many seconds have gone by on a
 // machine that never does. Its sounds are waited for no longer than the last of these.
@@ -86,7 +86,7 @@ const VIEWS = Object.fromEntries(Object.entries({
   floor: { from: [6, EYE, 12], at: [3, 0, 8] },
   mouth: { from: [6.5, 5.6, -15], at: [9, 6.2, -24] },
   exit: { from: [1.5, EYE, END - 11], at: [0, 5, END] },
-  sign: { from: [0.4, 7, END - 4.5], at: [0, 8.1, END] },
+  sign: { from: [0.4, 9.2, END - 4.5], at: [0, 10.6, END] },
   foot: { from: [-6, 3, END - 5], at: [-9, 0, END] },
 }).map(([name, { from, at }]) => [name, { from: from.map((n) => n * SCALE), at: at.map((n) => n * SCALE) }]));
 
@@ -292,19 +292,45 @@ async function start() {
   const every = still === null && asked.get('uncapped') !== '1' ? 1000 / MOST_FPS : 0;
   let due = 0;
   let opening = null;
-  // The wall label opens its link: while the visitor is looking round with the mouse held,
-  // a click with the middle of the view on the card, from near enough, opens it.
+  // The wall label opens its link, from near enough. A page may not open a tab of its own
+  // accord without the browser's pop-up blocker having a say, so the link is a real one,
+  // which the visitor's own click follows. With the pointer free, it lies unseen over the
+  // whole picture for as long as the pointer is on the card. While the mouse is held for
+  // looking round no click can reach a link, so a click with the middle of the view on the
+  // card gives the mouse back and shows the link to be clicked.
   const label = scene.getObjectByName(LABEL_NAME);
   const sight = new Raycaster();
   sight.far = LABEL_REACH;
   const dot = document.getElementById('dot');
+  const link = document.getElementById('link');
+  link.href = LABEL_OPENS;
+  link.firstElementChild.textContent = `${LABEL_OPENS.replace('https://', '')} \u2197`;
   const middle = new Vector2(0, 0);
-  const onLabel = () => {
-    if (!label || !walk.on || !walk.locked()) return false;
-    sight.setFromCamera(middle, camera);
+  const pointed = new Vector2();
+  const onLabel = (event) => {
+    if (!label || !walk.on) return false;
+    if (walk.locked()) sight.setFromCamera(middle, camera);
+    else if (event) {
+      const box = renderer.domElement.getBoundingClientRect();
+      pointed.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
+      sight.setFromCamera(pointed, camera);
+    } else return false;
     return sight.intersectObject(label, false).length > 0;
   };
-  renderer.domElement.addEventListener('click', () => { if (onLabel()) window.open(LABEL_OPENS, '_blank', 'noopener'); });
+  const linkShown = () => link.classList.contains('shown');
+  window.addEventListener('pointermove', (event) => {
+    if (!linkShown()) link.classList.toggle('over', !walk.locked() && onLabel(event));
+  });
+  // Heard before the walker's own click, which would take the mouse for looking round.
+  renderer.domElement.addEventListener('click', (event) => {
+    if (linkShown()) { link.classList.remove('shown'); return; }
+    if (!walk.locked() || !onLabel()) return;
+    event.stopImmediatePropagation();
+    document.exitPointerLock();
+    link.classList.add('shown');
+  }, { capture: true });
+  link.addEventListener('click', () => link.classList.remove('shown', 'over'));
+  window.addEventListener('keydown', (event) => { if (event.key === 'Escape') link.classList.remove('shown'); });
   // Everything in the scene is drawn at first, whichever way the camera faces (see
   // REHEARSAL_FRAMES), and then only what is in view again.
   const unculled = [];

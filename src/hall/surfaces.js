@@ -206,9 +206,10 @@ export const plain = (tone, gloss = 0.2) => ({ colour: vec3(...tone), height: nu
 // A leaf of a steel fire door: paint with the faint pebbling a roller leaves, a brushed
 // steel plate along the foot where feet and trolleys meet it, and a slot of wired glass
 // in a raised bead, dark because the corridor behind is unlit.
-export function door(tone) {
-  const u = abs(p.x).sub(LEAF.gap);
-  const v = p.y;
+// `scale` is how many times the size it is drawn at here the door stands, from the floor up.
+export function door(tone, scale = 1) {
+  const u = abs(p.x).div(scale).sub(LEAF.gap);
+  const v = p.y.div(scale);
   // Metres outside the glass slot's edge; less than nothing is inside it.
   const out = max(abs(u.sub(LEAF.glass[0])).sub(LEAF.half[0]), abs(v.sub(LEAF.glass[1])).sub(LEAF.half[1]));
   const glass = smoothstep(0.001, -0.001, out);
