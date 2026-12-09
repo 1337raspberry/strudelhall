@@ -368,7 +368,8 @@ def save(scene, name, rgba):
     settings.file_format = 'OPEN_EXR'
     settings.color_mode = 'RGBA'
     settings.color_depth = '16'
-    settings.exr_codec = 'ZIP'
+    # DWAA is lossy, as JPEG is: about a third of the size for an error far under what shows.
+    settings.exr_codec = 'DWAA'
     path = os.path.join(OUT, name + '.exr')
     image.save_render(path, scene=scene)
     bpy.data.images.remove(image)

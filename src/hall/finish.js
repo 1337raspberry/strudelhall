@@ -3,7 +3,7 @@
 // is bright. Then the picture is fitted to the screen: to what an ordinary screen can show,
 // and on a screen that goes brighter than white, with the brightest things pushed past it.
 import { RenderPipeline, UnsignedByteType } from 'three/webgpu';
-import { add, agxToneMapping, diffuseColor, emissive, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, sRGBTransferOETF, sample, smoothstep, uniform, unpackRGBToNormal, vec4, velocity } from 'three/tsl';
+import { add, agxToneMapping, diffuseColor, emissive, interleavedGradientNoise, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, sRGBTransferOETF, sample, screenCoordinate, smoothstep, uniform, unpackRGBToNormal, vec4, velocity } from 'three/tsl';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -18,6 +18,10 @@ const GLOW = [0.3, 0.6, 1.2];
 // Brightness in the scene, as luminance, at which a thing starts to go past the screen's
 // white and at which it is as far past as it gets.
 const PAST_WHITE = [1.2, 6.5];
+// Steps of brightness an ordinary screen shows from black to white. The picture is
+// rounded to them, which shows as bands across a slow gradient in the dark unless each
+// pixel is first nudged by up to half a step, one way or the other.
+const SCREEN_STEPS = 255;
 
 // `exposure` scales the scene before it is fitted to the screen. `peak` is how many times
 // the screen's white the brightest things are shown at: 1 on an ordinary screen.
@@ -56,6 +60,7 @@ export function createFinish(renderer, scene, camera, { bounce = true, blend = t
   const whole = glow ? steady.add(bloom(steady, ...GLOW)) : steady;
   const fitted = agxToneMapping(whole.rgb, exposure);
   const past = smoothstep(PAST_WHITE[0], PAST_WHITE[1], luminance(whole.rgb.mul(exposure)));
-  pipeline.outputNode = vec4(sRGBTransferOETF(fitted.mul(mix(1, peak, past))), 1);
+  const nudge = interleavedGradientNoise(screenCoordinate).sub(0.5).div(SCREEN_STEPS);
+  pipeline.outputNode = vec4(sRGBTransferOETF(fitted.mul(mix(1, peak, past))).add(nudge), 1);
   return { pipeline, gi };
 }

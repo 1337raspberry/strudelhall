@@ -26,6 +26,7 @@ import {
   clamp,
   float,
   fract,
+  fwidth,
   luminance,
   max,
   min,
@@ -100,10 +101,17 @@ const DRAWN = { leaf: 2.3, frame: [1, 2.5, 0.16] };
 const LAMP = { above: 0.2, out: 0.13, beam: [22, 50], strength: 0.2, tone: [1, 0.86, 0.66] };
 // Metres from the eye inside which the floor's finest speckle is drawn, and beyond which not.
 const SPECKLE = [2, 7];
-// Size of the bays the floor's saw-cut joints mark out, in metres across and along the room.
-const BAY = [3.4, 4];
+// Size of the slabs the floor's joints mark out, in metres across and along the room:
+// eight across it and thirteen along.
+const BAY = [1.25, 16 / 13];
+// A joint between slabs: half its width and its depth, in metres, and how many times that
+// depth its edges are lit as, so that they still read from across the room.
+const JOINT = { half: 0.005, deep: 0.004, drawn: 3 };
 // Share of the floor's mirror picture drawn, against the size of the window.
 const MIRROR_SCALE = 0.5;
+// Samples taken at each pixel of the mirror picture where an edge crosses it: the cords
+// are thin in it, and drawn with one their reflections come out in steps.
+const MIRROR_SAMPLES = 4;
 // How bright an uplight's own strip is, for each unit of the light it gives.
 const STRIP_GLOW = 5;
 
@@ -197,19 +205,33 @@ export async function createRoom({ tint, onFile = () => {} }) {
 
   // The floor: polished concrete. What it mirrors is drawn from under it and laid on by
   // the angle it is seen at, strongest where the eye skims the surface.
-  const mirror = reflector({ resolutionScale: MIRROR_SCALE });
+  const mirror = reflector({ resolutionScale: MIRROR_SCALE, samples: MIRROR_SAMPLES });
   mirror.target.rotateX(-Math.PI / 2);
   const cloud = mx_fractal_noise_float(p.mul(0.22), 4, 2, 0.5).mul(0.5).add(0.5);
   const scuff = mx_fractal_noise_float(p.mul(vec3(1.7, 1, 0.6)), 3, 2, 0.5).mul(0.5).add(0.5);
   // Saw-cut joints in a grid.
   const bay = fract(vec2(p.x.div(BAY[0]), p.z.div(BAY[1])));
-  const joint = smoothstep(0.0, 0.004, min(min(bay.x, float(1).sub(bay.x)).mul(BAY[0]), min(bay.y, float(1).sub(bay.y)).mul(BAY[1])));
+  const toJoint = vec2(min(bay.x, float(1).sub(bay.x)).mul(BAY[0]), min(bay.y, float(1).sub(bay.y)).mul(BAY[1]));
+  const fromJoint = min(toJoint.x, toJoint.y);
+  // Far off a joint is narrower than a pixel: there it is drawn a pixel wide and as much
+  // fainter, which keeps it from flickering as the eye moves.
+  const jointWide = max(fwidth(fromJoint), JOINT.half);
+  const resolved = float(JOINT.half).div(jointWide);
+  const level = smoothstep(0.0, jointWide, fromJoint);
+  const joint = mix(1, level, resolved);
+  // The joint is a groove: its sides are tipped away from the nearer joint, so one catches
+  // the light and the other is turned from it.
+  const steep = level.mul(float(1).sub(level)).mul(4 * JOINT.deep * JOINT.drawn).div(jointWide);
+  const alongX = toJoint.x.lessThan(toJoint.y);
+  const fall = vec3(select(alongX, sign(bay.x.sub(0.5)), 0), 0, select(alongX, 0, sign(bay.y.sub(0.5)))).mul(steep);
+  const grooved = cameraViewMatrix.mul(vec4(normalize(vec3(0, 1, 0).add(fall)), 0)).xyz;
+  const edge = mix(1, clamp(grooved.dot(aim).sub(normalView.dot(aim)).mul(SURFACE.relief).add(1), ...RELIEF_RANGE), resolved);
   // The stones and sand in the mix, ground flush and showing as speckle close to.
   const near = smoothstep(SPECKLE[1], SPECKLE[0], p.sub(cameraPosition).length());
   const stones = smoothstep(0.35, 0.7, mx_noise_float(p.mul(vec3(70, 1, 70)))).mul(near);
   const sand = mx_noise_float(p.mul(vec3(900, 1, 900))).mul(near);
   const floorColour = vec3(0.98, 0.99, 1).mul(mix(0.13, 0.2, cloud)).mul(mix(0.55, 1, joint))
-    .mul(stones.mul(-0.3).add(1)).mul(sand.mul(0.06).add(1));
+    .mul(stones.mul(-0.3).add(1)).mul(sand.mul(0.06).add(1)).mul(edge);
   const facing = max(normalView.dot(positionViewDirection), 0);
   const fresnel = float(0.045).add(float(0.955).mul(float(1).sub(facing).pow(5)));
   mirror.uvNode = mirror.uvNode.add(vec2(mx_noise_float(p.mul(3.1)), mx_noise_float(p.mul(3.1).add(17))).mul(0.0025));
@@ -462,10 +484,11 @@ function furnish(group, materials, leaves, plaque, lit) {
   const glowing = new MeshBasicNodeMaterial({ fog: false });
   glowing.colorNode = texture(drawn).rgb.mul(SIGN_GLOW);
   const signFace = new Mesh(new PlaneGeometry(size[0] * D, size[1] * D), glowing);
-  signFace.position.set(0, 2.72 * D, face - 0.071 * D);
+  // It is over the door frame, on the wall itself, which the door's leaves stand out from.
+  signFace.position.set(0, 2.72 * D, front - 0.071 * D);
   signFace.rotation.y = Math.PI;
   group.add(signFace);
-  fitted(new BoxGeometry((size[0] + 0.03) * D, (size[1] + 0.03) * D, 0.07 * D), materials.casing, 1, 0, 2.72, 0.035);
+  fitted(new BoxGeometry((size[0] + 0.03) * D, (size[1] + 0.03) * D, 0.07 * D), materials.casing, 1, 0, 2.72, 0.035).position.z = front - 0.035 * D;
 }
 
 // The label's face: who made the piece, what it is called and when, what it is made of,
