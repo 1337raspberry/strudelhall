@@ -13,7 +13,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "still": "node tools/still.mjs"
+    "still": "node tools/still.mjs",
+    "check": "vite build && node tools/shader-check.mjs"
   },
   "dependencies": {
     "@strudel/codemirror": "^1.4.0",
