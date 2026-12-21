@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(blender *bake_hall.py*)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/tools/shader-check.mjs)"
+    ]
+  }
+}
